@@ -1,0 +1,1751 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地球の公転と季節の星座・黄道シミュレーター（中学3年理科）</title>
+    <style>
+        :root {
+            --bg-main: #060914;
+            --bg-panel: #0f1629;
+            --bg-card: #162038;
+            --bg-input: #0a0f1d;
+            --border-color: #263554;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --accent-sky: #38bdf8;
+            --accent-amber: #fbbf24;
+            --accent-emerald: #34d399;
+            --accent-rose: #fb7185;
+            --accent-indigo: #818cf8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            line-height: 1.5;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        ruby rt {
+            font-size: 0.62em;
+            color: var(--text-sub);
+            font-weight: normal;
+        }
+
+        /* ヘッダー */
+        header {
+            background: rgba(15, 22, 41, 0.95);
+            border-bottom: 1px solid var(--border-color);
+            padding: 12px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            backdrop-filter: blur(8px);
+        }
+
+        .header-inner {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .title-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-badge {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #38bdf8, #3b82f6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+            box-shadow: 0 4px 14px rgba(56, 189, 248, 0.35);
+            flex-shrink: 0;
+        }
+
+        .title-text h1 {
+            font-size: 1.15rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+        }
+
+        .title-text p {
+            font-size: 0.78rem;
+            color: var(--text-sub);
+        }
+
+        /* 表示切替トグルバー */
+        .toggle-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .toggle-chip {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .toggle-chip:hover {
+            border-color: var(--accent-sky);
+        }
+
+        .toggle-chip input {
+            accent-color: var(--accent-sky);
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+
+        /* メインレイアウト */
+        main {
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            flex: 1;
+        }
+
+        /* 2画面ビジュアルグリッド */
+        .sim-grid {
+            display: grid;
+            grid-template-columns: 1.05fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 1024px) {
+            .sim-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .panel-box {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+        }
+
+        .panel-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .panel-title {
+            font-size: 0.95rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+        }
+
+        .badge-sky {
+            background: rgba(56, 189, 248, 0.16);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.4);
+        }
+
+        .badge-amber {
+            background: rgba(251, 191, 36, 0.16);
+            color: #fde047;
+            border: 1px solid rgba(251, 191, 36, 0.4);
+        }
+
+        .badge-emerald {
+            background: rgba(52, 211, 153, 0.16);
+            color: #6ee7b7;
+            border: 1px solid rgba(52, 211, 153, 0.4);
+        }
+
+        /* キャンバスコンテナ */
+        .canvas-wrap {
+            position: relative;
+            width: 100%;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #040710;
+            border: 1px solid #1e2b47;
+        }
+
+        .space-wrap {
+            height: 440px;
+            cursor: grab;
+        }
+
+        .space-wrap:active {
+            cursor: grabbing;
+        }
+
+        .sky-views-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            flex: 1;
+        }
+
+        .sky-sub-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .sky-canvas-box {
+            height: 178px;
+            border-radius: 10px;
+            overflow: hidden;
+            background: radial-gradient(ellipse at bottom, #101a38 0%, #04060d 100%);
+            border: 1px solid #243352;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hint-bar {
+            font-size: 0.76rem;
+            color: var(--text-sub);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        /* 操作＆情報コントロールグリッド */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 960px) {
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* スライダー＆ボタン類 */
+        .date-display-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: var(--bg-input);
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .current-date-text {
+            font-size: 1.45rem;
+            font-weight: 900;
+            color: var(--accent-sky);
+        }
+
+        .season-tag {
+            font-size: 0.85rem;
+            font-weight: 800;
+            padding: 4px 12px;
+            border-radius: 8px;
+            background: rgba(56, 189, 248, 0.15);
+            color: #e0f2fe;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+            margin: 8px 0;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 10px;
+            border-radius: 5px;
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: var(--accent-sky);
+            border: 2px solid #ffffff;
+            margin-top: -8px;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+        }
+
+        .btn-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        button.ctrl-btn {
+            background: var(--bg-card);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 9px 14px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        button.ctrl-btn:hover {
+            background: #213052;
+            border-color: var(--accent-sky);
+        }
+
+        button.ctrl-btn.primary {
+            background: #0284c7;
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        button.ctrl-btn.primary:hover {
+            background: #0369a1;
+        }
+
+        button.ctrl-btn.playing {
+            background: #d97706;
+            border-color: #fbbf24;
+            color: #ffffff;
+        }
+
+        button.ctrl-btn.active-season {
+            background: rgba(56, 189, 248, 0.25);
+            border-color: var(--accent-sky);
+            color: #7dd3fc;
+        }
+
+        /* 月別クイックボタン */
+        .month-grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 6px;
+        }
+
+        @media (max-width: 520px) {
+            .month-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+
+        .month-btn {
+            background: var(--bg-input);
+            color: var(--text-sub);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 7px 4px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .month-btn:hover {
+            color: #fff;
+            border-color: var(--accent-sky);
+        }
+
+        .month-btn.active {
+            background: var(--accent-sky);
+            color: #060914;
+            border-color: #ffffff;
+        }
+
+        /* 誕生星座チェック＆現在の星座まとめ */
+        .status-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        @media (max-width: 540px) {
+            .status-cards {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .info-tile {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+        }
+
+        .info-tile-label {
+            font-size: 0.75rem;
+            color: var(--text-sub);
+            margin-bottom: 4px;
+            font-weight: 700;
+        }
+
+        .info-tile-value {
+            font-size: 1.15rem;
+            font-weight: 900;
+        }
+
+        .birthday-box {
+            background: linear-gradient(135deg, rgba(30, 41, 75, 0.9), rgba(15, 22, 41, 0.95));
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            border-radius: 12px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .birthday-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        select.zodiac-select {
+            background: var(--bg-input);
+            color: #ffffff;
+            border: 1px solid var(--accent-indigo);
+            border-radius: 8px;
+            padding: 7px 12px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .birthday-result {
+            font-size: 0.84rem;
+            background: rgba(6, 9, 20, 0.65);
+            padding: 10px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            line-height: 1.6;
+        }
+
+        /* 授業のポイント（折りたたみ） */
+        .guide-accordion {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .guide-toggle-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            color: var(--text-main);
+            padding: 14px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-align: left;
+        }
+
+        .guide-toggle-btn:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .guide-body {
+            display: none;
+            padding: 0 18px 18px;
+            border-top: 1px solid var(--border-color);
+            grid-template-columns: repeat(3, 1fr);
+            gap: 14px;
+            padding-top: 14px;
+        }
+
+        .guide-body.open {
+            display: grid;
+        }
+
+        @media (max-width: 860px) {
+            .guide-body.open {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .guide-card {
+            background: var(--bg-input);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px 14px;
+            font-size: 0.82rem;
+            color: #cbd5e1;
+        }
+
+        .guide-card h4 {
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="header-inner">
+            <div class="title-area">
+                <div class="logo-badge">🌍</div>
+                <div class="title-text">
+                    <h1>地球の<ruby>公転<rt>こうてん</rt></ruby>と季節の星座・<ruby>黄道<rt>こうどう</rt></ruby>シミュレーター</h1>
+                    <p>中学校3年 理科（地球と宇宙） ― 年周運動・季節ごとの星座・黄道12星座</p>
+                </div>
+            </div>
+
+            <!-- 表示切替オプション -->
+            <div class="toggle-group">
+                <label class="toggle-chip">
+                    <input type="checkbox" id="chk-lines" checked onchange="redrawAll()">
+                    <span>星座線</span>
+                </label>
+                <label class="toggle-chip">
+                    <input type="checkbox" id="chk-names" checked onchange="redrawAll()">
+                    <span>星座名</span>
+                </label>
+                <label class="toggle-chip">
+                    <input type="checkbox" id="chk-ecliptic" checked onchange="redrawAll()">
+                    <span><ruby>黄道<rt>こうどう</rt></ruby>ライン</span>
+                </label>
+                <label class="toggle-chip">
+                    <input type="checkbox" id="chk-sight" checked onchange="redrawAll()">
+                    <span>視線ガイド</span>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- 上部：2画面リアルタイム連動エリア -->
+        <div class="sim-grid">
+            
+            <!-- 左画面：宇宙空間の俯瞰図（北極側から見た図） -->
+            <section class="panel-box">
+                <div class="panel-header">
+                    <div class="panel-title" style="color: #7dd3fc;">
+                        <span class="dot" style="background: #38bdf8;"></span>
+                        宇宙空間から見た図（北極側から見た<ruby>公転<rt>こうてん</rt></ruby>）
+                    </div>
+                    <span class="badge badge-sky">公転の向き：反時計回り（西→東）</span>
+                </div>
+
+                <div class="canvas-wrap space-wrap" id="spaceContainer">
+                    <canvas id="spaceCanvas"></canvas>
+                </div>
+
+                <div class="hint-bar">
+                    <span>💡 軌道上の<strong>地球をドラッグ</strong>して直接動かすこともできます。</span>
+                    <span><span style="color:#6ee7b7;">■</span> 真夜中の南の空 ／ <span style="color:#fde047;">■</span> 昼間の太陽方向</span>
+                </div>
+            </section>
+
+            <!-- 右画面：地球から見た空（上下2段比較） -->
+            <section class="panel-box">
+                <div class="panel-header">
+                    <div class="panel-title" style="color: #fde047;">
+                        <span class="dot" style="background: #fbbf24;"></span>
+                        地球（日本）から見た空の移り変わり
+                    </div>
+                    <span class="badge badge-amber">東（左）← 南（正面）→ 西（右）</span>
+                </div>
+
+                <div class="sky-views-stack">
+                    <!-- ビューA：真夜中に真南の空に見える星座 -->
+                    <div class="sky-sub-card">
+                        <div class="panel-header">
+                            <span style="font-size:0.85rem; font-weight:800; color:#6ee7b7;">
+                                🌙 ビューA：<ruby>真夜中<rt>まよなか</rt></ruby>（0時ごろ）に真南の空に見える星座
+                            </span>
+                            <span id="midnight-constellation-badge" class="badge badge-emerald">ふたご座・オリオン座付近</span>
+                        </div>
+                        <div class="sky-canvas-box" id="midnightSkyContainer">
+                            <canvas id="midnightSkyCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- ビューB：太陽の通り道（黄道）と太陽の背景にある星座 -->
+                    <div class="sky-sub-card">
+                        <div class="panel-header">
+                            <span style="font-size:0.85rem; font-weight:800; color:#fde047;">
+                                ☀️ ビューB：太陽の通り道（<ruby>黄道<rt>こうどう</rt></ruby>）と背景の星座（昼の空を透過）
+                            </span>
+                            <span id="sun-constellation-badge" class="badge badge-amber">太陽の方向：いて座</span>
+                        </div>
+                        <div class="sky-canvas-box" id="eclipticSkyContainer">
+                            <canvas id="eclipticSkyCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="hint-bar">
+                    <span>※ 1か月（約30度公転）ごとに、真夜中の星座は<strong>西へ</strong>移動し、太陽は星座の間を<strong>東へ</strong>移動します。</span>
+                </div>
+            </section>
+        </div>
+
+        <!-- 下部：操作コントロール＆誕生星座チェック -->
+        <div class="controls-grid">
+            
+            <!-- 左下：時期・アニメーション操作パネル -->
+            <section class="panel-box">
+                <div class="date-display-row">
+                    <div>
+                        <div style="font-size:0.75rem; color:var(--text-sub); font-weight:700;">現在の時期（公転の位置）</div>
+                        <div class="current-date-text" id="display-date">12月 22日ごろ</div>
+                    </div>
+                    <div style="text-align: right;">
+                        <span class="season-tag" id="display-season">冬至（冬の夜空）</span>
+                        <div style="font-size:0.75rem; color:var(--text-sub); margin-top:4px;" id="display-angle">公転角：270°</div>
+                    </div>
+                </div>
+
+                <!-- 年間スライダー（0〜365日相当） -->
+                <div>
+                    <input type="range" id="orbit-slider" min="0" max="360" step="0.5" value="270">
+                    <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--text-sub); padding:0 4px;">
+                        <span>3月(春分)</span>
+                        <span>6月(夏至)</span>
+                        <span>9月(秋分)</span>
+                        <span>12月(冬至)</span>
+                        <span>3月</span>
+                    </div>
+                </div>
+
+                <!-- 再生・ステップ操作ボタン -->
+                <div class="btn-row">
+                    <button id="btn-play" class="ctrl-btn primary" onclick="togglePlay()">
+                        ▶ 自動公転を再生
+                    </button>
+                    <button id="btn-speed" class="ctrl-btn" onclick="toggleSpeed()">
+                        速度：標準
+                    </button>
+                    <button class="ctrl-btn" onclick="stepMonth(1)">
+                        ＋1か月進める（30°）
+                    </button>
+                    <button class="ctrl-btn" onclick="stepMonth(-1)">
+                        －1か月戻る
+                    </button>
+                </div>
+
+                <!-- 二十四節気（春分・夏至・秋分・冬至）クイックボタン -->
+                <div class="btn-row">
+                    <button class="ctrl-btn season-btn" data-angle="0" onclick="setOrbitAngle(0)">🌸 春分（3/21ごろ）</button>
+                    <button class="ctrl-btn season-btn" data-angle="90" onclick="setOrbitAngle(90)">🌻 夏至（6/21ごろ）</button>
+                    <button class="ctrl-btn season-btn" data-angle="180" onclick="setOrbitAngle(180)">🍁 秋分（9/23ごろ）</button>
+                    <button class="ctrl-btn season-btn" data-angle="270" onclick="setOrbitAngle(270)">❄️ 冬至（12/22ごろ）</button>
+                </div>
+
+                <!-- 1月〜12月クイックボタン -->
+                <div class="month-grid" id="month-buttons"></div>
+            </section>
+
+            <!-- 右下：現在の星座まとめ＆誕生星座チェック機能 -->
+            <section class="panel-box" style="justify-content: space-between;">
+                
+                <div class="status-cards">
+                    <div class="info-tile" style="border-color: rgba(52, 211, 153, 0.4);">
+                        <div class="info-tile-label" style="color: #6ee7b7;">🌙 真夜中に南の空で見やすい星座</div>
+                        <div class="info-tile-value" style="color: #ffffff;" id="summary-midnight">ふたご座・オリオン座</div>
+                        <div style="font-size:0.74rem; color:var(--text-sub); margin-top:4px;">太陽と<strong>反対側</strong>にあるため夜通し見える</div>
+                    </div>
+
+                    <div class="info-tile" style="border-color: rgba(251, 191, 36, 0.4);">
+                        <div class="info-tile-label" style="color: #fde047;">☀️ 太陽の方向（黄道上）の星座</div>
+                        <div class="info-tile-value" style="color: #fde047;" id="summary-sun">いて座</div>
+                        <div style="font-size:0.74rem; color:var(--text-sub); margin-top:4px;">太陽と同じ方向にあるため<strong>夜は見えない</strong></div>
+                    </div>
+                </div>
+
+                <!-- 誕生星座チェック機能 -->
+                <div class="birthday-box">
+                    <div class="birthday-header">
+                        <div style="font-size:0.9rem; font-weight:800; color:#c7d2fe;">
+                            🎂 誕生星座チェック：「自分の誕生日の星座」はいつ見える？
+                        </div>
+                        <select id="birth-zodiac-select" class="zodiac-select" onchange="updateBirthdayCheck()">
+                        </select>
+                    </div>
+                    <div class="birthday-result" id="birthday-result-text">
+                    </div>
+                    <div class="btn-row">
+                        <button class="ctrl-btn" style="font-size:0.78rem; padding:6px 10px;" onclick="jumpToBirthday('sun')">
+                            ☀️ 誕生月（太陽と重なる時期）へ移動
+                        </button>
+                        <button class="ctrl-btn" style="font-size:0.78rem; padding:6px 10px;" onclick="jumpToBirthday('night')">
+                            🌙 夜空で一番見やすい季節へ移動
+                        </button>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- 授業のポイント解説（折りたたみ式） -->
+        <section class="guide-accordion">
+            <button class="guide-toggle-btn" onclick="toggleGuide()">
+                <span>📘 授業のまとめ・発問ポイント（クリックで開閉）：なぜ季節で星座が変わるの？黄道とは？</span>
+                <span id="guide-arrow">▼</span>
+            </button>
+            <div class="guide-body" id="guide-body">
+                <div class="guide-card">
+                    <h4 style="color: #7dd3fc;">① なぜ季節によって見える星座が変わるの？</h4>
+                    <p>地球が太陽のまわりを<strong>1年に1周（約365日）公転</strong>しているため、真夜中（太陽と反対側）に向く宇宙の方向が少しずつ変わります。1か月（約30日）ごとに地球は約30°公転するため、同じ時刻に見える星座は<strong>1か月で約30°ずつ西へ</strong>移り変わっていきます（星の年周運動）。</p>
+                </div>
+                <div class="guide-card">
+                    <h4 style="color: #fde047;">② 黄道（こうどう）と黄道12星座とは？</h4>
+                    <p>地球から見ると、太陽が星座の間を1年かけて1周するように動いて見えます。この<strong>天球上の太陽の通り道を「黄道」</strong>といい、黄道上にある12個の星座を<strong>「黄道12星座」</strong>とよびます。地球の公転により、太陽は星座の間を<strong>西から東へ</strong>（1か月で約30°ずつ）移動します。</p>
+                </div>
+                <div class="guide-card">
+                    <h4 style="color: #c7d2fe;">③ なぜ誕生日の星座はその誕生月に見えないの？</h4>
+                    <p>星占いの「誕生日の星座」は、<strong>「生まれた日に太陽が重なっていた（太陽の背景にあった）黄道上の星座」</strong>をもとに決められています。そのため、自分の誕生月のころは太陽と同じ方向（昼間の空）にあり、夜空で見ることはできません。<strong>半年後（約6か月後）</strong>に真夜中の南の空で見ごろを迎えます。</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ============================================================
+        // 1. 天文・黄道12星座・季節の星座データ定義
+        // 角度の基準（北極側から見た公転軌道上の地球の位置）：
+        //   0°   = 春分（3月21日ごろ）：地球は太陽の右側(0°)に位置 → 太陽はおひつじ座方向(180°)、真夜中はてんびん座・おとめ座方向(0°)
+        //   90°  = 夏至（6月21日ごろ）：地球は太陽の上側(90°)に位置 → 太陽はふたご座・かに座方向(270°)、真夜中はいて座・さそり座方向(90°)
+        //   180° = 秋分（9月23日ごろ）：地球は太陽の左側(180°)に位置 → 太陽はおとめ座方向(0°)、真夜中はうお座・みずがめ座方向(180°)
+        //   270° = 冬至（12月22日ごろ）：地球は太陽の下側(270°)に位置 → 太陽はいて座方向(90°)、真夜中はふたご座・オリオン座方向(270°)
+        // ※ Canvas座標系ではY軸が下向きなので、描画時に反時計回り（北極視線）になるよう sin にマイナスを掛けて配置します。
+        // ============================================================
+
+        const ZODIAC_DATA = [
+            {
+                id: 'aries', name: 'おひつじ座', symbol: '♈',
+                skyAngle: 195, // 天球上の黄経（太陽がこの角度に来ると重なる）
+                sunMonth: '4月中旬〜5月中旬', birthRange: '3/21〜4/19',
+                bestMonthLabel: '10月〜11月ごろ', bestEarthAngle: 15, sunEarthAngle: 195,
+                stars: [[-10, 8], [2, 3], [10, -2], [12, -8]],
+                lines: [[0,1],[1,2],[2,3]]
+            },
+            {
+                id: 'taurus', name: 'おうし座', symbol: '♉',
+                skyAngle: 225,
+                sunMonth: '5月中旬〜6月中旬', birthRange: '4/20〜5/20',
+                bestMonthLabel: '11月〜12月ごろ', bestEarthAngle: 45, sunEarthAngle: 225,
+                stars: [[-12, -10], [-3, -2], [4, 2], [-2, 6], [-11, 10], [8, -4], [12, 5]],
+                lines: [[0,1],[1,2],[2,3],[3,4],[2,5],[3,6]]
+            },
+            {
+                id: 'gemini', name: 'ふたご座', symbol: '♊',
+                skyAngle: 255,
+                sunMonth: '6月中旬〜7月中旬', birthRange: '5/21〜6/21',
+                bestMonthLabel: '12月〜1月ごろ', bestEarthAngle: 75, sunEarthAngle: 255,
+                stars: [[-8, -12], [6, -12], [-9, 0], [5, 0], [-10, 12], [6, 12]],
+                lines: [[0,1],[0,2],[2,4],[1,3],[3,5],[2,3]]
+            },
+            {
+                id: 'cancer', name: 'かに座', symbol: '♋',
+                skyAngle: 285,
+                sunMonth: '7月中旬〜8月上旬', birthRange: '6/22〜7/22',
+                bestMonthLabel: '1月〜2月ごろ', bestEarthAngle: 105, sunEarthAngle: 285,
+                stars: [[0, -10], [0, -1], [-8, 8], [8, 8]],
+                lines: [[0,1],[1,2],[1,3]]
+            },
+            {
+                id: 'leo', name: 'しし座', symbol: '♌',
+                skyAngle: 315,
+                sunMonth: '8月中旬〜9月中旬', birthRange: '7/23〜8/22',
+                bestMonthLabel: '2月〜3月ごろ', bestEarthAngle: 135, sunEarthAngle: 315,
+                stars: [[-10, -8], [-13, -3], [-8, 1], [-10, 6], [2, 4], [12, 5], [6, -3]],
+                lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,2]]
+            },
+            {
+                id: 'virgo', name: 'おとめ座', symbol: '♍',
+                skyAngle: 345,
+                sunMonth: '9月中旬〜10月下旬', birthRange: '8/23〜9/22',
+                bestMonthLabel: '3月〜4月ごろ', bestEarthAngle: 165, sunEarthAngle: 345,
+                stars: [[-11, -6], [-4, -3], [3, -6], [10, -2], [2, 3], [-6, 7], [9, 8]],
+                lines: [[0,1],[1,2],[2,3],[1,4],[4,5],[4,6]]
+            },
+            {
+                id: 'libra', name: 'てんびん座', symbol: '♎',
+                skyAngle: 15,
+                sunMonth: '11月上旬〜11月下旬', birthRange: '9/23〜10/23',
+                bestMonthLabel: '5月ごろ', bestEarthAngle: 195, sunEarthAngle: 15,
+                stars: [[0, -10], [-9, -1], [9, -1], [-6, 10], [6, 10]],
+                lines: [[0,1],[0,2],[1,2],[1,3],[2,4]]
+            },
+            {
+                id: 'scorpius', name: 'さそり座', symbol: '♏',
+                skyAngle: 45,
+                sunMonth: '11月下旬〜12月中旬', birthRange: '10/24〜11/22',
+                bestMonthLabel: '6月〜7月ごろ', bestEarthAngle: 225, sunEarthAngle: 45,
+                stars: [[-11, -9], [-12, -3], [-10, 3], [-6, -3], [-1, 0], [3, 6], [8, 10], [12, 7], [11, 3]],
+                lines: [[0,3],[1,3],[2,3],[3,4],[4,5],[5,6],[6,7],[7,8]]
+            },
+            {
+                id: 'sagittarius', name: 'いて座', symbol: '♐',
+                skyAngle: 75,
+                sunMonth: '12月中旬〜1月中旬', birthRange: '11/23〜12/21',
+                bestMonthLabel: '7月〜8月ごろ', bestEarthAngle: 255, sunEarthAngle: 75,
+                stars: [[-8, -7], [0, -10], [6, -4], [0, 3], [-8, 5], [9, 6], [4, 10]],
+                lines: [[0,1],[1,2],[2,3],[3,4],[4,0],[2,5],[5,6],[6,3]]
+            },
+            {
+                id: 'capricornus', name: 'やぎ座', symbol: '♑',
+                skyAngle: 105,
+                sunMonth: '1月中旬〜2月中旬', birthRange: '12/22〜1/19',
+                bestMonthLabel: '8月〜9月ごろ', bestEarthAngle: 285, sunEarthAngle: 105,
+                stars: [[-11, -6], [0, -4], [11, -7], [6, 4], [0, 10], [-6, 3]],
+                lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,0]]
+            },
+            {
+                id: 'aquarius', name: 'みずがめ座', symbol: '♒',
+                skyAngle: 135,
+                sunMonth: '2月中旬〜3月中旬', birthRange: '1/20〜2/18',
+                bestMonthLabel: '9月〜10月ごろ', bestEarthAngle: 315, sunEarthAngle: 135,
+                stars: [[-10, -7], [-3, -9], [-2, -2], [5, -1], [3, 6], [10, 9]],
+                lines: [[0,1],[1,2],[2,3],[3,4],[4,5]]
+            },
+            {
+                id: 'pisces', name: 'うお座', symbol: '♓',
+                skyAngle: 165,
+                sunMonth: '3月中旬〜4月中旬', birthRange: '2/19〜3/20',
+                bestMonthLabel: '10月ごろ', bestEarthAngle: 345, sunEarthAngle: 165,
+                stars: [[-10, -8], [-6, 0], [0, 8], [7, 2], [11, -4], [8, -7], [11, -7]],
+                lines: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,4]]
+            }
+        ];
+
+        // 代表的な季節の星座（黄道から少し離れた明るい星座の目印）
+        const EXTRA_CONSTELLATIONS = [
+            {
+                name: 'オリオン座', season: '冬',
+                skyAngle: 262, offsetY: 26, color: '#93c5fd',
+                stars: [[-7, -11], [7, -10], [-2, -1], [0, 0], [2, 1], [-6, 11], [8, 10]],
+                lines: [[0,1],[0,2],[1,4],[2,3],[3,4],[2,5],[4,6],[5,6]]
+            },
+            {
+                name: 'ペガスス座', season: '秋',
+                skyAngle: 155, offsetY: -28, color: '#cbd5e1',
+                stars: [[-8, -8], [8, -8], [8, 8], [-8, 8]],
+                lines: [[0,1],[1,2],[2,3],[3,0]]
+            }
+        ];
+
+        // アプリケーション状態
+        const state = {
+            earthAngle: 270, // 0°=春分(3/21), 90°=夏至(6/21), 180°=秋分(9/23), 270°=冬至(12/22)
+            isPlaying: false,
+            speedLevel: 1, // 1: 標準, 0.4: ゆっくり
+            isDragging: false,
+            selectedBirthdayId: 'aries'
+        };
+
+        // Canvas要素
+        const spaceCanvas = document.getElementById('spaceCanvas');
+        const spaceCtx = spaceCanvas.getContext('2d');
+        const midnightCanvas = document.getElementById('midnightSkyCanvas');
+        const midnightCtx = midnightCanvas.getContext('2d');
+        const eclipticCanvas = document.getElementById('eclipticSkyCanvas');
+        const eclipticCtx = eclipticCanvas.getContext('2d');
+
+        // 背景の固定星データ
+        const bgStarsMidnight = Array.from({ length: 65 }, () => ({
+            x: Math.random(), y: Math.random(), r: Math.random() * 1.1 + 0.3, a: Math.random() * 0.5 + 0.2
+        }));
+        const bgStarsEcliptic = Array.from({ length: 65 }, () => ({
+            x: Math.random(), y: Math.random(), r: Math.random() * 1.1 + 0.3, a: Math.random() * 0.45 + 0.15
+        }));
+
+        // ============================================================
+        // 2. 角度・日付・星座計算ヘルパー
+        // ============================================================
+
+        function normalizeAngle(deg) {
+            return ((deg % 360) + 360) % 360;
+        }
+
+        // 角度差（-180° 〜 +180°）
+        function angleDiff(target, base) {
+            let d = normalizeAngle(target - base);
+            if (d > 180) d -= 360;
+            return d;
+        }
+
+        // 公転角度(0°=3月21日)から日付文字列と季節を取得
+        function getDateInfoFromAngle(deg) {
+            const norm = normalizeAngle(deg);
+            // 1年365日を360度に対応（0° = 3月21日）
+            const daysFromVernal = Math.round((norm / 360) * 365);
+            const baseDate = new Date(2026, 2, 21); // 2026年3月21日
+            baseDate.setDate(baseDate.getDate() + daysFromVernal);
+
+            const month = baseDate.getMonth() + 1;
+            const day = baseDate.getDate();
+
+            let seasonLabel = '';
+            if (norm >= 345 || norm < 15) seasonLabel = '春分ごろ（春の夜空）';
+            else if (norm >= 15 && norm < 75) seasonLabel = '春の夜空';
+            else if (norm >= 75 && norm < 105) seasonLabel = '夏至ごろ（夏の夜空）';
+            else if (norm >= 105 && norm < 165) seasonLabel = '夏の夜空';
+            else if (norm >= 165 && norm < 195) seasonLabel = '秋分ごろ（秋の夜空）';
+            else if (norm >= 195 && norm < 255) seasonLabel = '秋の夜空';
+            else if (norm >= 255 && norm < 285) seasonLabel = '冬至ごろ（冬の夜空）';
+            else seasonLabel = '冬の夜空';
+
+            return { month, day, dateStr: `${month}月 ${day}日ごろ`, seasonLabel };
+        }
+
+        // 指定した天球角度に最も近い黄道12星座を取得
+        function getNearestZodiac(targetSkyAngle) {
+            let best = ZODIAC_DATA[0];
+            let minDiff = 999;
+            ZODIAC_DATA.forEach(z => {
+                const diff = Math.abs(angleDiff(z.skyAngle, targetSkyAngle));
+                if (diff < minDiff) {
+                    minDiff = diff;
+                    best = z;
+                }
+            });
+            return best;
+        }
+
+        // ============================================================
+        // 3. UI更新処理
+        // ============================================================
+
+        function updateUI() {
+            const norm = normalizeAngle(state.earthAngle);
+            const info = getDateInfoFromAngle(norm);
+
+            document.getElementById('display-date').textContent = info.dateStr;
+            document.getElementById('display-season').textContent = info.seasonLabel;
+            document.getElementById('display-angle').textContent = `公転角：${Math.round(norm)}°`;
+            document.getElementById('orbit-slider').value = norm;
+
+            // 地球が earthAngle にあるとき：
+            // ・真夜中に南中する天球方向 = earthAngle
+            // ・太陽の背景（黄道上）の天球方向 = normalizeAngle(earthAngle + 180)
+            const midnightSkyDir = norm;
+            const sunSkyDir = normalizeAngle(norm + 180);
+
+            const midnightZodiac = getNearestZodiac(midnightSkyDir);
+            const sunZodiac = getNearestZodiac(sunSkyDir);
+
+            // 冬の時期はオリオン座も併記して中学生にわかりやすくする
+            let midnightNameText = midnightZodiac.name;
+            if (midnightZodiac.id === 'gemini' || midnightZodiac.id === 'taurus') {
+                midnightNameText += '・オリオン座';
+            }
+
+            document.getElementById('midnight-constellation-badge').textContent = `正面：${midnightNameText}`;
+            document.getElementById('sun-constellation-badge').textContent = `太陽の方向：${sunZodiac.name}`;
+            document.getElementById('summary-midnight').textContent = midnightNameText;
+            document.getElementById('summary-sun').textContent = sunZodiac.name;
+
+            // 月ボタンのアクティブ状態更新
+            document.querySelectorAll('.month-btn').forEach(btn => {
+                const m = parseInt(btn.dataset.month, 10);
+                btn.classList.toggle('active', m === info.month);
+            });
+
+            // 二十四節気ボタンのハイライト
+            document.querySelectorAll('.season-btn').forEach(btn => {
+                const a = parseFloat(btn.dataset.angle);
+                const isNear = Math.abs(angleDiff(norm, a)) < 8;
+                btn.classList.toggle('active-season', isNear);
+            });
+
+            redrawAll();
+        }
+
+        function setOrbitAngle(deg) {
+            state.earthAngle = normalizeAngle(deg);
+            updateUI();
+        }
+
+        function stepMonth(deltaMonths) {
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            setOrbitAngle(state.earthAngle + deltaMonths * 30);
+        }
+
+        function togglePlay() {
+            state.isPlaying = !state.isPlaying;
+            updatePlayButtonUI();
+        }
+
+        function updatePlayButtonUI() {
+            const btn = document.getElementById('btn-play');
+            if (state.isPlaying) {
+                btn.textContent = '⏸ 一時停止';
+                btn.classList.remove('primary');
+                btn.classList.add('playing');
+            } else {
+                btn.textContent = '▶ 自動公転を再生';
+                btn.classList.add('primary');
+                btn.classList.remove('playing');
+            }
+        }
+
+        function toggleSpeed() {
+            const btn = document.getElementById('btn-speed');
+            if (state.speedLevel === 1) {
+                state.speedLevel = 0.35;
+                btn.textContent = '速度：ゆっくり';
+            } else {
+                state.speedLevel = 1;
+                btn.textContent = '速度：標準';
+            }
+        }
+
+        // 月ボタン生成（1月〜12月）
+        function initMonthButtons() {
+            const container = document.getElementById('month-buttons');
+            // 各月の中旬（15日ごろ）の公転角を計算
+            for (let m = 1; m <= 12; m++) {
+                const targetDate = new Date(2026, m - 1, 15);
+                const baseDate = new Date(2026, 2, 21);
+                let diffDays = (targetDate - baseDate) / (1000 * 60 * 60 * 24);
+                if (diffDays < 0) diffDays += 365;
+                const angle = normalizeAngle((diffDays / 365) * 360);
+
+                const btn = document.createElement('button');
+                btn.className = 'month-btn';
+                btn.dataset.month = m;
+                btn.textContent = `${m}月`;
+                btn.onclick = () => {
+                    state.isPlaying = false;
+                    updatePlayButtonUI();
+                    setOrbitAngle(angle);
+                };
+                container.appendChild(btn);
+            }
+        }
+
+        // 誕生星座セレクトボックス初期化
+        function initBirthdaySelect() {
+            const sel = document.getElementById('birth-zodiac-select');
+            ZODIAC_DATA.forEach(z => {
+                const opt = document.createElement('option');
+                opt.value = z.id;
+                opt.textContent = `${z.symbol} ${z.name}（${z.birthRange}）`;
+                sel.appendChild(opt);
+            });
+            updateBirthdayCheck();
+        }
+
+        function updateBirthdayCheck() {
+            const id = document.getElementById('birth-zodiac-select').value;
+            state.selectedBirthdayId = id;
+            const z = ZODIAC_DATA.find(item => item.id === id);
+            if (!z) return;
+
+            const resEl = document.getElementById('birthday-result-text');
+            resEl.innerHTML = `
+                <strong>${z.symbol} ${z.name}</strong>は、<span style="color:#fde047; font-weight:bold;">${z.sunMonth}ごろ</span>に<strong>太陽と同じ方向（黄道上）</strong>にあるため、昼間の空に隠れて夜は見ることができません。<br>
+                半年後の <span style="color:#6ee7b7; font-weight:bold;">${z.bestMonthLabel}</span> になると、真夜中に真南の空で一番見やすくなります！
+            `;
+            redrawAll();
+        }
+
+        function jumpToBirthday(mode) {
+            const z = ZODIAC_DATA.find(item => item.id === state.selectedBirthdayId);
+            if (!z) return;
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            if (mode === 'sun') {
+                setOrbitAngle(z.sunEarthAngle);
+            } else {
+                setOrbitAngle(z.bestEarthAngle);
+            }
+        }
+
+        function toggleGuide() {
+            const body = document.getElementById('guide-body');
+            const arrow = document.getElementById('guide-arrow');
+            const isOpen = body.classList.toggle('open');
+            arrow.textContent = isOpen ? '▲' : '▼';
+        }
+
+        // ============================================================
+        // 4. キャンバス描画処理
+        // ============================================================
+
+        function resizeCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            const pairs = [
+                ['spaceContainer', spaceCanvas, spaceCtx],
+                ['midnightSkyContainer', midnightCanvas, midnightCtx],
+                ['eclipticSkyContainer', eclipticCanvas, eclipticCtx]
+            ];
+            pairs.forEach(([containerId, canvas, ctx]) => {
+                const el = document.getElementById(containerId);
+                if (!el) return;
+                canvas.width = el.clientWidth * dpr;
+                canvas.height = el.clientHeight * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            });
+            redrawAll();
+        }
+
+        // 宇宙空間角度（反時計回り：0°=右, 90°=上, 180°=左, 270°=下）をCanvas座標に変換
+        function polarToCanvas(cx, cy, radius, angleDeg) {
+            const rad = (angleDeg * Math.PI) / 180;
+            return {
+                x: cx + radius * Math.cos(rad),
+                y: cy - radius * Math.sin(rad)
+            };
+        }
+
+        // ミニ星座アイコン描画ヘルパー
+        function drawMiniConstellation(ctx, cx, cy, scale, stars, lines, color, showLines, highlight) {
+            ctx.save();
+            if (showLines && lines) {
+                ctx.strokeStyle = highlight ? 'rgba(253, 224, 71, 0.85)' : 'rgba(148, 163, 184, 0.45)';
+                ctx.lineWidth = highlight ? 1.8 : 1.1;
+                lines.forEach(([i, j]) => {
+                    if (!stars[i] || !stars[j]) return;
+                    ctx.beginPath();
+                    ctx.moveTo(cx + stars[i][0] * scale, cy + stars[i][1] * scale);
+                    ctx.lineTo(cx + stars[j][0] * scale, cy + stars[j][1] * scale);
+                    ctx.stroke();
+                });
+            }
+
+            stars.forEach(([sx, sy]) => {
+                const px = cx + sx * scale;
+                const py = cy + sy * scale;
+                ctx.fillStyle = highlight ? '#fef08a' : color;
+                ctx.beginPath();
+                ctx.arc(px, py, highlight ? 2.6 : 1.9, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        // ------------------------------------------------------------
+        // 左画面：宇宙空間の俯瞰図描画
+        // ------------------------------------------------------------
+        function drawSpaceView() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = spaceCanvas.width / dpr;
+            const h = spaceCanvas.height / dpr;
+            const cx = w / 2;
+            const cy = h / 2;
+            const minDim = Math.min(w, h);
+
+            const orbitR = minDim * 0.25;
+            const zodiacR = minDim * 0.415;
+
+            const showLines = document.getElementById('chk-lines').checked;
+            const showNames = document.getElementById('chk-names').checked;
+            const showEcliptic = document.getElementById('chk-ecliptic').checked;
+            const showSight = document.getElementById('chk-sight').checked;
+
+            spaceCtx.clearRect(0, 0, w, h);
+
+            // 背景の淡い星
+            bgStarsMidnight.forEach(s => {
+                spaceCtx.fillStyle = `rgba(255,255,255,${s.a * 0.5})`;
+                spaceCtx.beginPath();
+                spaceCtx.arc(s.x * w, s.y * h, s.r * 0.8, 0, Math.PI * 2);
+                spaceCtx.fill();
+            });
+
+            // 外周の天球（黄道12星座リング）
+            spaceCtx.save();
+            spaceCtx.strokeStyle = showEcliptic ? 'rgba(251, 191, 36, 0.35)' : 'rgba(148, 163, 184, 0.15)';
+            spaceCtx.lineWidth = showEcliptic ? 2 : 1;
+            if (showEcliptic) spaceCtx.setLineDash([6, 5]);
+            spaceCtx.beginPath();
+            spaceCtx.arc(cx, cy, zodiacR, 0, Math.PI * 2);
+            spaceCtx.stroke();
+            spaceCtx.restore();
+
+            if (showEcliptic) {
+                spaceCtx.font = 'bold 11px sans-serif';
+                spaceCtx.fillStyle = 'rgba(251, 191, 36, 0.8)';
+                spaceCtx.textAlign = 'center';
+                spaceCtx.fillText('▲ 黄道（太陽の通り道となる星座の帯）', cx, 16);
+            }
+
+            // 現在の視線方向
+            const normEarth = normalizeAngle(state.earthAngle);
+            const sunDir = normalizeAngle(normEarth + 180);
+            const midnightZodiac = getNearestZodiac(normEarth);
+            const sunZodiac = getNearestZodiac(sunDir);
+
+            // 視線ガイド扇形（地球から真夜中の空方向＆太陽の方向）
+            const earthPos = polarToCanvas(cx, cy, orbitR, normEarth);
+
+            if (showSight) {
+                // 1) 真夜中の南の空の視線（緑系）
+                const midAngleRad = (-normEarth * Math.PI) / 180;
+                const coneSpread = (24 * Math.PI) / 180;
+                const rayLen = zodiacR + orbitR + 20;
+
+                const gradMid = spaceCtx.createRadialGradient(earthPos.x, earthPos.y, 8, earthPos.x, earthPos.y, rayLen);
+                gradMid.addColorStop(0, 'rgba(52, 211, 153, 0.32)');
+                gradMid.addColorStop(1, 'rgba(52, 211, 153, 0.02)');
+                spaceCtx.fillStyle = gradMid;
+                spaceCtx.beginPath();
+                spaceCtx.moveTo(earthPos.x, earthPos.y);
+                spaceCtx.arc(earthPos.x, earthPos.y, rayLen, midAngleRad - coneSpread, midAngleRad + coneSpread);
+                spaceCtx.closePath();
+                spaceCtx.fill();
+
+                // 2) 昼間の太陽方向の視線（黄色・オレンジ系：太陽を通過して背景の星座へ）
+                const sunAngleRad = (-sunDir * Math.PI) / 180;
+                const sunSpread = (16 * Math.PI) / 180;
+                const gradSun = spaceCtx.createRadialGradient(earthPos.x, earthPos.y, 8, earthPos.x, earthPos.y, rayLen);
+                gradSun.addColorStop(0, 'rgba(251, 191, 36, 0.28)');
+                gradSun.addColorStop(1, 'rgba(251, 191, 36, 0.03)');
+                spaceCtx.fillStyle = gradSun;
+                spaceCtx.beginPath();
+                spaceCtx.moveTo(earthPos.x, earthPos.y);
+                spaceCtx.arc(earthPos.x, earthPos.y, rayLen, sunAngleRad - sunSpread, sunAngleRad + sunSpread);
+                spaceCtx.closePath();
+                spaceCtx.fill();
+
+                // 太陽の背景星座までの破線矢印
+                const targetSunPos = polarToCanvas(cx, cy, zodiacR, sunDir);
+                spaceCtx.save();
+                spaceCtx.strokeStyle = 'rgba(251, 191, 36, 0.85)';
+                spaceCtx.lineWidth = 1.8;
+                spaceCtx.setLineDash([4, 4]);
+                spaceCtx.beginPath();
+                spaceCtx.moveTo(earthPos.x, earthPos.y);
+                spaceCtx.lineTo(targetSunPos.x, targetSunPos.y);
+                spaceCtx.stroke();
+                spaceCtx.restore();
+            }
+
+            // 黄道12星座を外周に描画
+            ZODIAC_DATA.forEach(z => {
+                const pos = polarToCanvas(cx, cy, zodiacR, z.skyAngle);
+                const isMidnight = z.id === midnightZodiac.id;
+                const isSun = z.id === sunZodiac.id;
+                const isBirthday = z.id === state.selectedBirthdayId;
+
+                // ハイライト円
+                if (isMidnight || isSun || isBirthday) {
+                    spaceCtx.beginPath();
+                    spaceCtx.arc(pos.x, pos.y, 22, 0, Math.PI * 2);
+                    if (isSun) {
+                        spaceCtx.fillStyle = 'rgba(251, 191, 36, 0.18)';
+                        spaceCtx.strokeStyle = 'rgba(251, 191, 36, 0.7)';
+                    } else if (isMidnight) {
+                        spaceCtx.fillStyle = 'rgba(52, 211, 153, 0.18)';
+                        spaceCtx.strokeStyle = 'rgba(52, 211, 153, 0.7)';
+                    } else {
+                        spaceCtx.fillStyle = 'rgba(129, 140, 248, 0.15)';
+                        spaceCtx.strokeStyle = 'rgba(129, 140, 248, 0.6)';
+                    }
+                    spaceCtx.lineWidth = 1.5;
+                    spaceCtx.fill();
+                    spaceCtx.stroke();
+                }
+
+                // ミニ星座描画
+                drawMiniConstellation(
+                    spaceCtx, pos.x, pos.y - 4, 0.68,
+                    z.stars, z.lines, '#e2e8f0', showLines, isSun || isMidnight
+                );
+
+                // 星座名描画
+                if (showNames) {
+                    spaceCtx.font = (isSun || isMidnight) ? 'bold 11px sans-serif' : '10px sans-serif';
+                    spaceCtx.textAlign = 'center';
+                    spaceCtx.fillStyle = isSun ? '#fde047' : (isMidnight ? '#6ee7b7' : '#cbd5e1');
+                    spaceCtx.fillText(z.name, pos.x, pos.y + 15);
+                }
+            });
+
+            // 公転軌道円
+            spaceCtx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+            spaceCtx.lineWidth = 2;
+            spaceCtx.beginPath();
+            spaceCtx.arc(cx, cy, orbitR, 0, Math.PI * 2);
+            spaceCtx.stroke();
+
+            // 公転の向きを示す矢印（軌道上の4箇所に小さな矢印）
+            [45, 135, 225, 315].forEach(a => {
+                const p = polarToCanvas(cx, cy, orbitR, a);
+                const tangentRad = (-(a + 90) * Math.PI) / 180;
+                spaceCtx.save();
+                spaceCtx.translate(p.x, p.y);
+                spaceCtx.rotate(tangentRad);
+                spaceCtx.fillStyle = 'rgba(56, 189, 248, 0.75)';
+                spaceCtx.beginPath();
+                spaceCtx.moveTo(6, 0);
+                spaceCtx.lineTo(-4, -4);
+                spaceCtx.lineTo(-4, 4);
+                spaceCtx.closePath();
+                spaceCtx.fill();
+                spaceCtx.restore();
+            });
+
+            // 中央の太陽
+            const sunGrad = spaceCtx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+            sunGrad.addColorStop(0, '#ffffff');
+            sunGrad.addColorStop(0.35, '#fde047');
+            sunGrad.addColorStop(0.7, 'rgba(245, 158, 11, 0.45)');
+            sunGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            spaceCtx.fillStyle = sunGrad;
+            spaceCtx.beginPath();
+            spaceCtx.arc(cx, cy, 34, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            spaceCtx.fillStyle = '#fef08a';
+            spaceCtx.beginPath();
+            spaceCtx.arc(cx, cy, 15, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            spaceCtx.font = 'bold 11px sans-serif';
+            spaceCtx.fillStyle = '#fde047';
+            spaceCtx.textAlign = 'center';
+            spaceCtx.fillText('太陽', cx, cy + 27);
+
+            // 地球の描画（昼側と夜側を正確に塗り分け）
+            const earthR = 14;
+            spaceCtx.save();
+            spaceCtx.translate(earthPos.x, earthPos.y);
+
+            // 地球ベース（海）
+            spaceCtx.fillStyle = '#0284c7';
+            spaceCtx.beginPath();
+            spaceCtx.arc(0, 0, earthR, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            // 夜側（太陽と反対側の半円）を暗い影で塗る
+            // 太陽への方向角は sunDir
+            const toSunRad = (-sunDir * Math.PI) / 180;
+            spaceCtx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+            spaceCtx.beginPath();
+            spaceCtx.arc(0, 0, earthR, toSunRad + Math.PI / 2, toSunRad - Math.PI / 2);
+            spaceCtx.closePath();
+            spaceCtx.fill();
+
+            // 昼側の大気リング強調
+            spaceCtx.strokeStyle = '#7dd3fc';
+            spaceCtx.lineWidth = 2;
+            spaceCtx.beginPath();
+            spaceCtx.arc(0, 0, earthR + 1, 0, Math.PI * 2);
+            spaceCtx.stroke();
+
+            // 北極点（中心）
+            spaceCtx.fillStyle = '#ffffff';
+            spaceCtx.beginPath();
+            spaceCtx.arc(0, 0, 2.5, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            // 観測者マーカー（真夜中側＝夜側の中央）
+            const nightSideRad = (-normEarth * Math.PI) / 180;
+            const obsX = Math.cos(nightSideRad) * (earthR + 4);
+            const obsY = Math.sin(nightSideRad) * (earthR + 4);
+            spaceCtx.fillStyle = '#34d399';
+            spaceCtx.beginPath();
+            spaceCtx.arc(obsX, obsY, 3.5, 0, Math.PI * 2);
+            spaceCtx.fill();
+
+            spaceCtx.restore();
+
+            // 地球ラベル
+            const labelPos = polarToCanvas(cx, cy, orbitR + 28, normEarth);
+            spaceCtx.font = 'bold 12px sans-serif';
+            spaceCtx.fillStyle = '#ffffff';
+            spaceCtx.textAlign = 'center';
+            spaceCtx.fillText('地球', labelPos.x, labelPos.y + 4);
+        }
+
+        // ------------------------------------------------------------
+        // 右画面上段（ビューA）：真夜中に真南の空に見える星座
+        // 東（左）← 南（中央）→ 西（右）
+        // ------------------------------------------------------------
+        function drawMidnightSkyView() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = midnightCanvas.width / dpr;
+            const h = midnightCanvas.height / dpr;
+
+            const showLines = document.getElementById('chk-lines').checked;
+            const showNames = document.getElementById('chk-names').checked;
+            const showEcliptic = document.getElementById('chk-ecliptic').checked;
+
+            midnightCtx.clearRect(0, 0, w, h);
+
+            // 背景の星
+            bgStarsMidnight.forEach(s => {
+                midnightCtx.fillStyle = `rgba(255, 255, 255, ${s.a})`;
+                midnightCtx.beginPath();
+                midnightCtx.arc(s.x * w, s.y * (h - 24), s.r, 0, Math.PI * 2);
+                midnightCtx.fill();
+            });
+
+            // 南中子午線ガイド（中央）
+            midnightCtx.save();
+            midnightCtx.strokeStyle = 'rgba(52, 211, 153, 0.28)';
+            midnightCtx.setLineDash([4, 4]);
+            midnightCtx.beginPath();
+            midnightCtx.moveTo(w / 2, 10);
+            midnightCtx.lineTo(w / 2, h - 24);
+            midnightCtx.stroke();
+            midnightCtx.restore();
+
+            // 黄道アーチ（真夜中の南の空での黄道の弧）
+            if (showEcliptic) {
+                midnightCtx.save();
+                midnightCtx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+                midnightCtx.lineWidth = 1.5;
+                midnightCtx.setLineDash([5, 5]);
+                midnightCtx.beginPath();
+                midnightCtx.moveTo(0, h * 0.68);
+                midnightCtx.quadraticCurveTo(w / 2, h * 0.25, w, h * 0.68);
+                midnightCtx.stroke();
+                midnightCtx.restore();
+            }
+
+            // 真夜中に南中する天球角度 = state.earthAngle
+            // 北半球から南の空を見ると、天球角度が増加する方向（東側）が左、減少する方向（西側）が右になる
+            const centerSkyAngle = normalizeAngle(state.earthAngle);
+            const fovHalf = 85; // 視野角 ±85°
+
+            const renderSkyObject = (obj, extraY = 0, customColor = '#f8fafc') => {
+                // diff > 0 なら東側（画面左）、diff < 0 なら西側（画面右）
+                const diff = angleDiff(obj.skyAngle, centerSkyAngle);
+                if (Math.abs(diff) > fovHalf) return;
+
+                const normX = -diff / fovHalf; // -1(左・東) 〜 +1(右・西)
+                const sx = w / 2 + normX * (w * 0.44);
+                // 南の空の高度アーチ（中央が高い）
+                const archY = h * 0.43 + Math.pow(normX, 2) * (h * 0.22) + extraY;
+
+                const isCenter = Math.abs(diff) < 16;
+                drawMiniConstellation(
+                    midnightCtx, sx, archY, 1.15,
+                    obj.stars, obj.lines, customColor, showLines, isCenter
+                );
+
+                if (showNames) {
+                    midnightCtx.font = isCenter ? 'bold 12px sans-serif' : '11px sans-serif';
+                    midnightCtx.textAlign = 'center';
+                    midnightCtx.fillStyle = isCenter ? '#6ee7b7' : '#e2e8f0';
+                    midnightCtx.fillText(obj.name, sx, archY + 24);
+                }
+            };
+
+            ZODIAC_DATA.forEach(z => renderSkyObject(z, 0, '#f8fafc'));
+            EXTRA_CONSTELLATIONS.forEach(ex => renderSkyObject(ex, ex.offsetY, ex.color));
+
+            // 地平線バーと方位ラベル（東 ← 南 → 西）
+            midnightCtx.fillStyle = '#070d19';
+            midnightCtx.fillRect(0, h - 24, w, 24);
+            midnightCtx.strokeStyle = '#334155';
+            midnightCtx.beginPath();
+            midnightCtx.moveTo(0, h - 24);
+            midnightCtx.lineTo(w, h - 24);
+            midnightCtx.stroke();
+
+            midnightCtx.font = 'bold 12px sans-serif';
+            midnightCtx.fillStyle = '#94a3b8';
+            midnightCtx.textAlign = 'left';
+            midnightCtx.fillText('← 東（昇ってくる）', 12, h - 7);
+
+            midnightCtx.fillStyle = '#6ee7b7';
+            midnightCtx.textAlign = 'center';
+            midnightCtx.fillText('南（正面・南中）', w / 2, h - 7);
+
+            midnightCtx.fillStyle = '#94a3b8';
+            midnightCtx.textAlign = 'right';
+            midnightCtx.fillText('（沈んでいく）西 →', w - 12, h - 7);
+        }
+
+        // ------------------------------------------------------------
+        // 右画面下段（ビューB）：太陽の通り道（黄道）と背景の星座
+        // 太陽を中心に見た天球パノラマ（太陽が黄道上を西から東へ移動する様子）
+        // ------------------------------------------------------------
+        function drawEclipticSkyView() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = eclipticCanvas.width / dpr;
+            const h = eclipticCanvas.height / dpr;
+
+            const showLines = document.getElementById('chk-lines').checked;
+            const showNames = document.getElementById('chk-names').checked;
+            const showEcliptic = document.getElementById('chk-ecliptic').checked;
+
+            eclipticCtx.clearRect(0, 0, w, h);
+
+            // 背景の星（昼間の空を透過させたイメージ）
+            bgStarsEcliptic.forEach(s => {
+                eclipticCtx.fillStyle = `rgba(255, 255, 255, ${s.a})`;
+                eclipticCtx.beginPath();
+                eclipticCtx.arc(s.x * w, s.y * (h - 24), s.r, 0, Math.PI * 2);
+                eclipticCtx.fill();
+            });
+
+            // 太陽の天球上の位置（黄経）
+            const sunSkyAngle = normalizeAngle(state.earthAngle + 180);
+            const sunZodiac = getNearestZodiac(sunSkyAngle);
+
+            // パノラマ表示：全360°の黄道12星座を横に展開（右が東、左が西＝天球図の標準配置）
+            // 太陽が西（右）から東（左）へ1か月ごとに移動していく様子がひと目でわかる配置
+            const marginX = 34;
+            const usableW = w - marginX * 2;
+            const centerY = h * 0.44;
+
+            // 黄道ライン（サインカーブで天の赤道に対する傾き23.4°を表現）
+            const getEclipticY = (skyDeg) => {
+                const rad = (skyDeg * Math.PI) / 180;
+                return centerY - Math.sin(rad) * (h * 0.17);
+            };
+
+            // 天の赤道（基準破線）
+            eclipticCtx.save();
+            eclipticCtx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+            eclipticCtx.lineWidth = 1;
+            eclipticCtx.setLineDash([3, 3]);
+            eclipticCtx.beginPath();
+            eclipticCtx.moveTo(marginX, centerY);
+            eclipticCtx.lineTo(w - marginX, centerY);
+            eclipticCtx.stroke();
+            eclipticCtx.restore();
+
+            // 黄道（太陽の通り道）カーブ
+            if (showEcliptic) {
+                eclipticCtx.save();
+                eclipticCtx.strokeStyle = '#fbbf24';
+                eclipticCtx.lineWidth = 2.2;
+                eclipticCtx.beginPath();
+                for (let deg = 0; deg <= 360; deg += 5) {
+                    // 0°(春分点)を左端、360°を右端にするか、東(左)←西(右)にするか：
+                    // 地球から見た空（東が左、西が右）に合わせ、角度が増える(東)ほど左に配置
+                    const px = w - marginX - (deg / 360) * usableW;
+                    const py = getEclipticY(deg);
+                    if (deg === 0) eclipticCtx.moveTo(px, py);
+                    else eclipticCtx.lineTo(px, py);
+                }
+                eclipticCtx.stroke();
+                eclipticCtx.restore();
+            }
+
+            // 黄道12星座の配置
+            ZODIAC_DATA.forEach(z => {
+                const px = w - marginX - (z.skyAngle / 360) * usableW;
+                const py = getEclipticY(z.skyAngle);
+                const isSunHere = z.id === sunZodiac.id;
+
+                drawMiniConstellation(
+                    eclipticCtx, px, py, 0.65,
+                    z.stars, z.lines, '#cbd5e1', showLines, isSunHere
+                );
+
+                if (showNames) {
+                    eclipticCtx.font = isSunHere ? 'bold 11px sans-serif' : '10px sans-serif';
+                    eclipticCtx.textAlign = 'center';
+                    eclipticCtx.fillStyle = isSunHere ? '#fde047' : '#94a3b8';
+                    // 文字が重ならないよう上下に交互配置
+                    const labelOffsetY = (z.skyAngle % 60 < 30) ? -16 : 22;
+                    eclipticCtx.fillText(z.name.replace('座', ''), px, py + labelOffsetY);
+                }
+            });
+
+            // 現在の太陽の描画（黄道上を移動）
+            const sunX = w - marginX - (sunSkyAngle / 360) * usableW;
+            const sunY = getEclipticY(sunSkyAngle);
+
+            const sGrad = eclipticCtx.createRadialGradient(sunX, sunY, 3, sunX, sunY, 24);
+            sGrad.addColorStop(0, '#ffffff');
+            sGrad.addColorStop(0.4, '#fde047');
+            sGrad.addColorStop(1, 'rgba(245, 158, 11, 0)');
+            eclipticCtx.fillStyle = sGrad;
+            eclipticCtx.beginPath();
+            eclipticCtx.arc(sunX, sunY, 24, 0, Math.PI * 2);
+            eclipticCtx.fill();
+
+            eclipticCtx.fillStyle = '#fef08a';
+            eclipticCtx.beginPath();
+            eclipticCtx.arc(sunX, sunY, 9, 0, Math.PI * 2);
+            eclipticCtx.fill();
+
+            // 太陽の移動方向ラベル
+            eclipticCtx.font = 'bold 11px sans-serif';
+            eclipticCtx.fillStyle = '#fde047';
+            eclipticCtx.textAlign = 'center';
+            eclipticCtx.fillText(`☀ 太陽（${sunZodiac.name}の位置）`, Math.max(85, Math.min(w - 85, sunX)), sunY - 26);
+
+            // 下部ガイドバー
+            eclipticCtx.fillStyle = '#070d19';
+            eclipticCtx.fillRect(0, h - 24, w, 24);
+            eclipticCtx.strokeStyle = '#334155';
+            eclipticCtx.beginPath();
+            eclipticCtx.moveTo(0, h - 24);
+            eclipticCtx.lineTo(w, h - 24);
+            eclipticCtx.stroke();
+
+            eclipticCtx.font = 'bold 11px sans-serif';
+            eclipticCtx.fillStyle = '#fde047';
+            eclipticCtx.textAlign = 'left';
+            eclipticCtx.fillText('← 東へ移動（1か月で約30°ずつ星座の間を移動）', 12, h - 7);
+
+            eclipticCtx.fillStyle = '#94a3b8';
+            eclipticCtx.textAlign = 'right';
+            eclipticCtx.fillText('西', w - 12, h - 7);
+        }
+
+        function redrawAll() {
+            drawSpaceView();
+            drawMidnightSkyView();
+            drawEclipticSkyView();
+        }
+
+        // ============================================================
+        // 5. マウス・タッチドラッグ操作（宇宙俯瞰図の地球）
+        // ============================================================
+
+        function updateAngleFromPointer(clientX, clientY) {
+            const rect = spaceCanvas.getBoundingClientRect();
+            const cx = rect.width / 2;
+            const cy = rect.height / 2;
+            const dx = clientX - rect.left - cx;
+            const dy = clientY - rect.top - cy;
+            // CanvasはY下向きなので -dy で反時計回りの角度を算出
+            const deg = (Math.atan2(-dy, dx) * 180) / Math.PI;
+            setOrbitAngle(deg);
+        }
+
+        spaceCanvas.addEventListener('mousedown', (e) => {
+            state.isDragging = true;
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            updateAngleFromPointer(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!state.isDragging) return;
+            updateAngleFromPointer(e.clientX, e.clientY);
+        });
+
+        window.addEventListener('mouseup', () => {
+            state.isDragging = false;
+        });
+
+        spaceCanvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length > 0) {
+                state.isDragging = true;
+                state.isPlaying = false;
+                updatePlayButtonUI();
+                updateAngleFromPointer(e.touches[0].clientX, e.touches[0].clientY);
+            }
+        }, { passive: true });
+
+        window.addEventListener('touchmove', (e) => {
+            if (!state.isDragging || e.touches.length === 0) return;
+            updateAngleFromPointer(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+
+        window.addEventListener('touchend', () => {
+            state.isDragging = false;
+        });
+
+        document.getElementById('orbit-slider').addEventListener('input', (e) => {
+            state.isPlaying = false;
+            updatePlayButtonUI();
+            setOrbitAngle(parseFloat(e.target.value));
+        });
+
+        // ============================================================
+        // 6. アニメーションループ＆初期化
+        // ============================================================
+
+        function animateLoop() {
+            if (state.isPlaying) {
+                state.earthAngle = normalizeAngle(state.earthAngle + 0.35 * state.speedLevel);
+                updateUI();
+            }
+            requestAnimationFrame(animateLoop);
+        }
+
+        window.onload = function () {
+            initMonthButtons();
+            initBirthdaySelect();
+            resizeCanvases();
+            updateUI();
+            animateLoop();
+        };
+
+        window.addEventListener('resize', resizeCanvases);
+    </script>
+</body>
+</html>
